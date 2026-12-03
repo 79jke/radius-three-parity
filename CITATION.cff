@@ -6,11 +6,12 @@ authors:
   - family-names: Zaid Kudriavtsev
     given-names: Nikolay
 repository-code: "https://github.com/79jke/radius-three-parity"
-version: "1.0.1"
+version: "1.1.0"
 date-released: "2026-12-03"
 license: MIT
 abstract: >-
   A Lean formalization proving that an explicit binary radius-three cellular
   automaton converges to the initial parity on every finite ring of odd length.
   It also proves convergence under arbitrary synchronous switching among three
-  specified radius-three rules.
+  specified radius-three rules. This release includes the accompanying
+  mathematical preprint.

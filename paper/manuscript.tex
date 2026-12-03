@@ -1,0 +1,355 @@
+% Build in paper/ with pdfLaTeX, BibTeX, then pdfLaTeX twice (job name manuscript).
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,hmargin=27mm,vmargin=25.4mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={A Radius-Three Solution to the Classical Cellular Automaton Parity Problem},pdfauthor={Nikolay Zaid Kudriavtsev}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{proposition}{Proposition}[section]
+\newcommand{\leanref}[2]{\href{https://github.com/79jke/radius-three-parity/blob/v1.0.1/RadiusThreeParity/#1.lean}{\texttt{#2}}}
+\newcommand{\parity}{\operatorname{par}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Rbase}{\texttt{d3ffd3902380c390d300ec90d08fc390}}
+\newcommand{\Ralpha}{\texttt{d3ffd79023b0c390d300e890d08fc390}}
+\newcommand{\Rbeta}{\texttt{d3ffd7902390c390d300e490d0afc390}}
+\title{A Radius-Three Solution to the Classical\\ Cellular Automaton Parity Problem}
+\author{Nikolay Zaid Kudriavtsev}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a binary cellular automaton with a seven-cell neighborhood whose synchronous evolution on every odd ring reaches all ones for odd initial parity and all zeros for even initial parity. The six-cell impossibility theorem of Nenca, Wolnik and De Baets makes seven the minimum contiguous neighborhood width. To prove convergence we exclude nonhomogeneous periodic orbits. On such an orbit, finite computational certificates would force a quantity attached to a marked run boundary to increase along a sequence of boundaries, although only finitely many occur in a period. The result also holds under arbitrary temporal switching among three rules, pairwise inequivalent under reflection and interchange of states. The proof is formalized in Lean~4 and relies on native evaluation for the larger finite certificate checks.
+\end{abstract}
+
+\section{The problem and its minimum width}
+Write $X_L=\{0,1\}^{\Z/L\Z}$ for the binary configurations on a ring of length $L\ge1$. Put $\parity(x)=\sum_i x_i\bmod 2$, and write $b^L$ for the constant configuration of value $b$. In the classical parity problem one rule is used at every site and every time. For every odd $L$ and every $x\in X_L$, its synchronous global map $F$ must eventually take $x$ to $\parity(x)^L$ and stay there. The time to consensus may depend on $x$ and $L$.
+
+\begin{theorem}\label{thm:main}
+The radius-three rule defined by~\eqref{eq:rule} solves the classical parity problem on every positive odd ring.
+\end{theorem}
+\begin{corollary}\label{cor:min}
+Seven is the minimum contiguous neighborhood width for a one-dimensional binary cellular automaton solving the classical parity problem.
+\end{corollary}
+\begin{proof}
+Nenca, Wolnik and De Baets proved that a rule with a six-cell neighborhood cannot solve this problem \cite[Theorem~6]{six}. A rule on a shorter interval can ignore the extra arguments of a six-cell interval. Translating the interval composes the update with a spatial shift, which commutes with the update and fixes homogeneous configurations. Theorem~\ref{thm:main} supplies the matching upper bound.
+\end{proof}
+
+Betel, de Oliveira and Flocchini proved the radius-two obstruction, proposed the nine-cell BFO rule, and left radius three open \cite{betel}. The published BFO table had counterexamples. Wolnik, Nenca, Balbi and De Baets subsequently proved convergence for a corrected nine-cell rule \cite{corrected}. At radius three, Figure~12 of \cite{betel} gives 99 candidates studied on prime-sized rings. Nenca, Wolnik and Dybizba\'nski later published an explicit candidate for general odd rings \cite{durham}. Bo{\l}t et al.\ report a collection passing exhaustive tests through odd length 31 and conjecture that seven cells suffice \cite[Section~4]{decade}. Section~\ref{sec:compare} compares the identifiable tables directly. To the best of the author's knowledge, Theorem~\ref{thm:main} gives the first proof of sufficiency at width seven.
+
+Section~\ref{sec:switch} gives two variants of the rule. An update can distinguish the three only in the presence of an alternating six-bit word. Such words eventually disappear from an odd ring under every schedule, allowing us to deduce the switching theorem from convergence of a single rule.
+
+\section{The local rule and parity conservation}\label{sec:rule}
+For bits $b_0,\ldots,b_{k-1}$ in spatial order, let $[b_0\cdots b_{k-1}]=\sum_{j=0}^{k-1}2^{k-1-j}b_j$. For a nonnegative integer $R$ define $f_R(w)=\lfloor R/2^w\rfloor\bmod 2$. Set
+\begin{equation}\label{eq:rule}
+ (F_R x)_i=f_R([x_{i-3}\cdots x_{i+3}]),\qquad R=\texttt{0x}\Rbase.
+\end{equation}
+All subscripts are cyclic, including when $L<7$. Bit zero of $R$ is the output on $0000000$, and bit 127 the output on $1111111$. Write $F=F_R$ for this choice.
+
+In Figure~\ref{fig:space-time}, two configurations differ at just one site and reach opposite homogeneous states. Parity determines which constant state is possible. The question is why the dynamics must reach one of them.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.90\linewidth]{figures/trajectories.pdf}
+\caption{Two trajectories computed from~\eqref{eq:rule} on a 31-cell ring. Black denotes one. Each horizontal row is a configuration, with periodic continuation across the sides. The two initial rows agree except at site zero. The first constant rows occur at times 29 (left) and 32 (right).}\label{fig:space-time}
+\end{figure}
+
+\subsection{A current across six-cell bonds}\label{sec:current}
+For a six-bit word of value $u$, let $J(u)=1$ precisely for
+\[
+\begin{aligned}
+ u\in\{&4,7,8,9,10,11,12,13,14,15,20,21,22,28,30,31,\\
+       &36,39,42,43,45,56,57,58,59,60,62,63\}.
+\end{aligned}
+\]
+Write $J_i=J([x_{i-3}\cdots x_{i+2}])$. Direct substitution in the 128 entries of~\eqref{eq:rule} gives
+\begin{equation}\label{eq:bond}
+ (Fx)_i=x_i\oplus J_i\oplus J_{i+1}.
+\end{equation}
+For instance the input $0000100$ has center zero and six-bit subwords of values 2 and 4, so its output is one.
+
+\begin{lemma}\label{lem:par}
+$F$ preserves parity on every finite ring, and both constant rows are fixed.
+On an odd ring it suffices to show that every temporally periodic row is constant.
+\end{lemma}
+\begin{proof}
+XOR~\eqref{eq:bond} around the ring. Each bond occurs twice, so only the input parity survives. On a constant row adjacent bonds agree site by site. Every forward orbit in the finite set $X_L$ eventually repeats, and hence reaches a periodic row. If that row is $b^L$, oddness gives $b=\parity(b^L)=\parity(x)$.
+\end{proof}
+
+\subsection{Overview of the convergence proof}\label{sec:overview}
+Suppose there is a counterexample. By Lemma~\ref{lem:par} some row containing both symbols must return to itself. Repeat its period in time and unwrap the ring in space. The resulting diagram repeats in two directions. Each small window must agree with its neighbors on the same row and must have both a past and a future under the rule. These requirements apply however large either period is.
+
+The first consequence of these requirements is that every mixed periodic row contains an odd-length block of zeros bounded by ones. Mark the last zero of every such block. A count of the marks alone is compatible with their moving around the ring. What distinguishes certain marks is their position relative to one another. The local checks give each mark a sign and relate the signs on successive rows. Summing them with alternating spatial signs gives an integer height. The odd length has a useful effect here. On the second circuit of the ring the height profile is the reflection of the first. After two circuits it closes, and it has a maximum somewhere in the repeating diagram.
+
+On a row attaining this maximum, move to the right along its top plateau. It ends at a mark where the height drops by one. These particular marks are the boundaries we follow. The last family of checks shows that each has a successor on the next row of strictly greater score. The score depends only on the marked run's length and the few bits following it. Following successors would give an infinite strictly increasing sequence. Yet a single space-time period contains only finitely many marked positions, and hence only finitely many scores.
+
+The finite calculations concern windows in a single row or a pair of successive rows. Sections~\ref{sec:windows} and~\ref{sec:height} show how to extract such windows from any putative periodic diagram. Section~\ref{sec:drift} uses the local inequalities to obtain the contradiction, whatever the two periods.
+
+\section{Which windows can occur on a periodic orbit?}\label{sec:windows}
+Fix a hypothetical mixed periodic row of $F$ on an odd ring. We will compare blocks in two successive rows. It is convenient to align each output cell with the right endpoint of its seven-cell input. In the resulting moving frame the update is
+\[
+ (Gx)_j=(Fx)_{j-3}= f_R([x_{j-6}\cdots x_j]).
+\]
+Writing $(Sx)_j=x_{j-1}$, we have $G=S^3F$ and $SF=FS$. A row returning after $p$ applications of $F$ returns after $pL$ applications of $G$, and conversely. A periodic mixed row remains mixed along its orbit because both constant rows are fixed. Write $x^t=G^t x^0$ when working in this frame.
+
+\subsection{Closed walks, ranks and temporal support}
+The ring length varies, but the set of binary words of any fixed width does not. We can therefore restrict the words that occur by treating a row as a walk in a de Bruijn graph. A word $u$ of length $k+1$ gives a directed edge from its length-$k$ prefix to its length-$k$ suffix. Overlap makes consecutive windows adjacent edges, and periodic boundary conditions make their walk close after $L$ steps. For example, the cyclic row $001$ traces the three highlighted edges in Figure~\ref{fig:word-graph}. Longer rings can traverse the same edges many times.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.74\linewidth]{figures/word-graph.pdf}
+\caption{The binary de Bruijn graph on two-letter words, drawn in full as a schematic for the larger window graphs. The heavier arrows trace $00\to01\to10\to00$. Their labels $001,010,100$ are the overlapping three-letter windows of the ring $001$. The arrows represent a change of spatial position within one row.}\label{fig:word-graph}
+\end{figure}
+
+We use three restrictions on such walks. Each restriction discards edges only after establishing that an actual periodic row cannot use them.
+
+First, assign an integer level to each vertex and check that levels never decrease along any allowed edge. They must be constant on a closed walk. If every edge within a particular level reverses a binary color, a closed walk in that level has even length. These two tests discard edges from odd closed walks.
+
+Second, give each $m$-bit window a weight $a$ and sum its translates to form an integer rank $A(x)$. For an $(m+6)$-bit edge $u$, let $v$ be its central $m$ bits and $v'$ the $m$ outputs obtained by sliding the rule across $u$. If $p,q$ are its prefix and suffix vertices, seek an integer function $P$ such that every retained edge satisfies
+\begin{equation}\label{eq:reduced}
+ c(u)=a(v)-a(v')+P(p)-P(q)\ \ge 0 .
+\end{equation}
+The potentials telescope around the ring, giving $A(x)-A(Fx)=\sum_i c(u_i)$. Around a temporal cycle the rank returns to its starting value, so every summand on every row is zero. All positive-cost edges can therefore be deleted. For the first reduction the rank simply counts occurrences of $10101$. Here $m=5$, $a(v)=\ind_{v=21}$ and $P(p)=-\ind_{p=471}$, with word values in decimal. Of the 2,048 possible eleven-bit words, 60 have cost one and the rest cost zero. For example $00010101000$ cannot occur on a periodic orbit.
+
+Third, each periodic row has both a predecessor and a successor on its cycle. A word occurring on the cycle must be supported both as an input subword and as the output of an allowed input. To use this restriction one lifts the graph to longer words, checks the input and output windows, prunes the resulting graph, and projects back. Every actual occurrence has witnesses from its own orbit in each projection. The computation may retain words having no global realization.
+
+\subsection{Marking the ends of odd zero-runs}
+A fixed window can recognize the end of a zero-run as soon as a one follows it. The beginning of the run can lie arbitrarily far to the left. To recognize its parity as well, carry a small amount of information from one window to the next. The resulting restriction on runs uses recurrence. For example, the cyclic row $00111$ lacks an odd zero-run despite its odd length.
+
+\begin{proposition}[Constraints on a recurrent row]\label{cert:run}
+On any temporally periodic orbit on an odd ring the following assertions hold.
+\begin{enumerate}
+\item Every fifteen-bit window lies in a fixed set $W$ of 2,320 words.
+\item A mixed row has at least one maximal zero-run of odd length. Its number of such runs is constant in time in the moving frame.
+\item The signed endpoints of these runs admit the bounded current described in~\eqref{eq:charge}.
+\end{enumerate}
+\end{proposition}
+For part~1, the finite data are weights, vertex potentials, levels, colors and lists of retained words \cite{archive}. Starting with all eleven-bit words, the verifier checks the edge inequalities and the two temporal projections above. It uses ranks at $m=5,8,9$ and lifts the retained widths from 11 to 14 to 15. The last list is $W$. The widest input to these checks has 21 bits. Their implication for every odd $L$ follows from applying the closed-walk argument to each reduction in turn.
+
+For the second assertion, read the input row and its image together, advancing one site at a time. At position $i$ the graph reads the input edge $u_i=[x_i\cdots x_{i+20}]$. Its prefix vertex carries the length-20 prefix and two scanner states, one each for $x$ and $Gx$ at site $i+19$. On a mixed row a change of bit starts a new run of length one. A repetition toggles the parity of its length. The scanner distinguishes a singleton, a positive even length, and an odd length of at least three. A fourth state accounts for a uniform row, where no run has a beginning. A zero-to-one change emits a marker exactly when the preceding zero-run has odd length. Thus the edge at $i$ is marked when the last zero of such a run is $x_{i+19}$ and $x_{i+20}=1$. The output at $i+20$ is determined by the final seven bits of $u_i$, so both scanners advance on a single finite edge. The uniform-row state emits no markers.
+
+Every actual pair $(x,Gx)$ supplies a walk in this scanner graph. Its 21-bit edges respect $W$ on both rows. A rank check of the form~\eqref{eq:reduced} with local cost equal to the input marker indicator minus the output marker indicator makes their total count constant on a recurrent orbit. If that count is zero, all markers on both rows vanish. On this restricted graph the same argument with the number of zero cells as rank, followed by odd-walk pruning, leaves only the constant 21-bit edge words. Overlap forces the whole row to be constant. This proves part~2 of Proposition~\ref{cert:run}.
+
+The count tells us that marks exist somewhere. To distinguish their positions we need a quantity that can be summed over part of a row. Part~3 supplies one by assigning signs to the marks so that the change on an interval can be read from currents at its ends. Put $q_i(x)=0$ on an unmarked edge. On a marked edge put $q_i(x)=-1$ when the final seven bits of $u_i$ have value 13, 77 or 109, and put $q_i(x)=1$ otherwise. The certificate supplies an integer $I_i$ depending on the scanner vertex of $(x,Gx)$ at $i$. On every edge of the retained graph it checks
+\begin{equation}\label{eq:charge}
+ q_i(x)-q_i(Gx)=I_i+I_{i+1},\qquad -2\le I_i,I_{i+1}\le2 .
+\end{equation}
+The current $J_i$ in~\eqref{eq:bond} measured a change of cell value modulo two. Equation~\eqref{eq:charge} measures an integer change of marker charge on the restricted graph.
+
+\section{A height on the double cover}\label{sec:height}
+To select a boundary to follow, we sum the marker charges across a row and look for the end of a plateau at the maximum of the sum. Only a marked edge can end such a plateau. The plus sign in~\eqref{eq:charge} suggests alternating the signs in the sum. Then the currents in the interior of an interval cancel. We may still add a constant on each row. We use this freedom to make the change in height at any site equal to the signed current at that site.
+
+Abbreviate $q_{t,i}=q_i(x^t)$ and write $I_{t,i}$ for the current on $(x^t,x^{t+1})$. On the spatial cover, define
+\begin{equation}\label{eq:height}
+ A_t(k)=\sum_{i=0}^{k-1}(-1)^i q_{t,i},\qquad
+ H_t(k)=A_t(k)-\left\lfloor A_t(L)/2\right\rfloor
+ \quad(k\ge0).
+\end{equation}
+Since $L$ is odd and $q$ is $L$-periodic, $A_t(k+L)=A_t(L)-A_t(k)$. To compare successive rows at the cut, multiply~\eqref{eq:charge} by $(-1)^i$ and sum to obtain
+\[
+ A_t(k)-A_{t+1}(k)=I_{t,0}-(-1)^k I_{t,k}.
+\]
+In particular $A_t(L)-A_{t+1}(L)=2I_{t,0}$. Its residue $\epsilon=A_t(L)\bmod 2$ is independent of $t$. Subtracting the floor in~\eqref{eq:height} absorbs the cut term. The resulting identities are
+\begin{align}
+ H_t(i+L)&=\epsilon-H_t(i),\label{eq:reflect}\\
+ H_t(i+1)-H_t(i)&=(-1)^i q_{t,i},&
+ H_{t+1}(i)-H_t(i)&=(-1)^i I_{t,i}.\label{eq:heightsteps}
+\end{align}
+Thus $H$ has spatial period $2L$. It also inherits the temporal period of $x^t$ because its normalization depends only on that row.
+
+Let $M$ be the largest height in one space-time period and put $D_t(i)=M-H_t(i)$. Equation~\eqref{eq:reflect} identifies the minimum height as $\epsilon-M$. In particular the full range $B=2M-\epsilon$ satisfies
+\begin{equation}\label{eq:deficit}
+ 0\le D_t(i)\le B,\qquad D_t(i+L)=B-D_t(i).
+\end{equation}
+Call a marked edge at $(t,i)$ a \emph{departure} if $D_t(i)=0$. At a departure the next spatial height is $M-1$, since its step has magnitude one and the height cannot exceed $M$. Conversely there is at least one departure. Start at an occurrence of $M$ and advance along that row. The height stays at $M$ until the first marker, which exists by Proposition~\ref{cert:run}. That marker must leave the maximum. In particular $B\ge1$. Figure~\ref{fig:double-cover} illustrates the spatial part of this argument.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.89\linewidth]{figures/height-cover.pdf}
+\caption{Schematic height on a double cover with $L=11$ and $\epsilon=1$. The second circuit satisfies $H(i+L)=1-H(i)$, a reflection about the dotted line. The step from site 6 to site 7 leaves the maximum $M=2$. Flat steps carry no marker. The profile illustrates the height identities using prescribed charges.}\label{fig:double-cover}
+\end{figure}
+
+\subsection{Why four finite height graphs suffice}
+To recognize a departure one must tell whether a marked edge starts at the maximum. A single list of all integer heights would require a bound on the range for every ring. We avoid that requirement by keeping track of the two endpoints of the range and using the bounds on one-step changes.
+
+A vertex of the height graph adds spatial parity and the deficit class for each of two successive rows to the scanner vertex. Its edge records whether there is a marker in each row and whether that marker touches deficit zero. For $B=1,2,3$ use the exact integer deficit as its class. For all $B\ge4$ use the three classes $0$, interior, $B$.
+
+For an edge starting at $(t,i)$, put $d=D_t(i)$ and $\sigma=(-1)^i$. The table below gives the four deficits that the verifier has to represent, in terms of the current and charges on this edge.
+\[
+\begin{array}{c|cc}
+ & i & i+1\\ \hline
+ t   & d & d-\sigma q_{t,i}\\
+ t+1 & d-\sigma I_{t,i} & d-\sigma q_{t,i}+\sigma I_{t,i+1}
+\end{array}
+\]
+Computing the lower right entry along the bottom of the square instead gives $d-\sigma I_{t,i}-\sigma q_{t+1,i}$, the same integer by~\eqref{eq:charge}. Horizontal differences have magnitude at most one and vertical differences at most two by~\eqref{eq:heightsteps}, so their diameter is at most three. When $B\ge4$ the four cannot meet both endpoints. If they meet zero, keep them unchanged. If they meet $B$, translate them by $9-B$. If they meet neither endpoint, translate one of them to 4, putting all four between 1 and 7. In all cases one obtains four values in $[0,9]$ that have the same differences and the same endpoint classes as before. Thus enumeration in the representative interval $[0,9]$ includes every local edge for every $B\ge4$. The translation may vary from square to square. Adjacent squares agree on the classes and other vertex data along the actual trace, which is all the graph argument requires.
+
+The doubled trace closes after $2L$ edges. At the halfway point spatial parity flips, the deficit classes reverse by~\eqref{eq:deficit}, and the run scanners repeat. Together these operations reflect the initial vertex. To prune this graph, a nondecreasing level is constant around the double walk. Its level must therefore also contain the reflected vertex halfway round. This is the additional check used in place of a simple odd-walk test. Pairs of successive row transitions give another graph in which the output scanner and height data of the first edge agree with the input data of the second, together with the overlapping cell values. Taking both temporal projections remains valid because the orbit is periodic. Integer ranks with telescoping potentials further restrict the possible edges as in~\eqref{eq:reduced}.
+
+\section{Excluding a departure cycle}\label{sec:drift}
+A boundary can move to the right forever on a periodic ring. Displacement therefore gives no contradiction on its own. We need an increase in a quantity that can be read again whenever the same marked run returns. Two pieces of information play different roles. The bits at the right boundary describe its local evolution, while the length records progress even if the run's left boundary is out of view.
+
+Let $\ell$ be the true length of the marked zero-run at a departure and put $b=i+20$, the position of its first following one. Define its finite profile by
+\[
+ p=\bigl(\min(\ell,10),\,[x^t_{b+1}x^t_{b+2}x^t_{b+3}x^t_{b+4}]\bigr).
+\]
+The run length itself can grow with $L$. The score used in the last restriction retains this untruncated length.
+
+\begin{proposition}[Continuation at a maximum]\label{cert:drift}
+For each of the four range cases there are integer tables $h(p)\ge0$, $m(h)$ and $V(p)$. On any putative mixed periodic orbit in that case, every departure has a departure on the next row with strictly larger lexicographic score
+\begin{equation}\label{eq:score}
+ \bigl(h(p),\;m(h(p))\,\ell-V(p)\bigr).
+\end{equation}
+\end{proposition}
+
+The first coordinate orders the possible profiles into levels. Within one level, the second coordinate compares the true run lengths, with a profile-dependent correction. A change of level or of the correction can thus account for a step that shortens a run. Only the difference of the lengths is needed to verify an increase.
+
+\begin{proof}[Completion of the proof of Theorem~\ref{thm:main}]
+A mixed periodic orbit in the moving frame gives a departure by Section~\ref{sec:height}. By Proposition~\ref{cert:drift}, proved in Section~\ref{sec:continuation} below, we can choose a successor at every step. The scores strictly increase in lexicographic order. Yet the run length and its four following bits depend only on the row and the site modulo $L$. They take only finitely many values in one temporal period. This contradiction excludes every mixed periodic orbit. Lemma~\ref{lem:par} now gives the stated limit and its permanence.
+\end{proof}
+
+\subsection{Verifying the continuation property}\label{sec:continuation}
+The remaining task is to establish Proposition~\ref{cert:drift} on every actual trace. Two difficulties arise. A marked singleton has its own local evolution. For a long zero-run one must control an endpoint outside the window in which the successor was found.
+
+The first height catalog in each case contains every edge obtained by lifting the retained scanner graph. Each subsequent pruning, rank or temporal projection comes with an implication retaining every actual trace. Table~\ref{tab:height} gives the catalog sizes at entry and at the final continuation test. In range one the final catalog is empty, so the continuation statement is vacuous there.
+\begin{table}[htb]
+\centering
+\begin{tabular}{lrrrr}\toprule
+Height range $B$ & $1$ & $2$ & $3$ & $\ge4$ \\
+\midrule
+Initial catalog & 58,286 & 101,042 & 143,814 & 128,316\\
+Final catalog & 0 & 486 & 698 & 24,878\\
+\bottomrule\end{tabular}
+\caption{Numbers of encoded edges in the height catalogs of release 1.0.1. The last column uses the three deficit classes.}\label{tab:height}
+\end{table}
+
+\paragraph{Singleton runs.}
+A separate scan treats departures with $\ell=1$. On the restricted graph the initial 21-bit word must have value 5 or 13, five further input bits are ones, and a singleton departure occurs on the next row five sites to the right. These words consist of leading zeros followed by $101$ and $1101$, respectively. Immediately before the one-block of width $w=1$ or 2 in this suffix is a zero-run of length $s\ge17$. Updating the local pattern gives width $3-w$ for the next such one-block. To see why this forces progress even when that preceding run extends out of view, let $b_0$ be its right boundary, i.e.\ the position of the first one after it. The $13+w$ input bits beginning at $b_0-6$ encode 191 or 447, respectively. Applying $G$ gives the $(7+w)$-bit word of value 13 or 5 beginning at $b_0$. The old run's interior stays zero from its left boundary plus four, and the displayed output extends those zeros to the right. The resulting preceding run has length at least $s+2w-2$. Consequently its length plus its new one-block width is at least $s+2w-2+(3-w)=s+w+1$. Following these singleton departures would increase an integer determined by position and row at every step. On a periodic orbit this is impossible. Their removal, followed by a further temporal projection, gives the final catalogs.
+
+\paragraph{Finding the next marked boundary.}
+The local witness for a successor is a path through twelve consecutive edges. The verifier examines every such path starting at a departure in the final catalog. For each such path it finds an output departure at offset $j$ with $1\le j\le7$. The path contains the four following bits needed for both profiles. A coverage test checks that the outgoing-edge index used by the search includes every eligible edge. Thus the twelve edges taken by any actual orbit constitute one of the paths checked, even when they wrap around a short ring.
+
+Let $\ell'$ be the true run length at the output departure. The input edge makes $\min(\ell,20)$ visible and the 15-bit output window makes $\min(\ell',14)$ visible. Hence the finite profiles of both departures are known exactly. For $\ell<10$ the input length is known in full. Subtracting it from the visible output gives a lower bound on $\ell'-\ell$, and gives equality when $\ell'<14$.
+
+For $\ell\ge10$ a second bounded scan, on five consecutive edges, prevents a merger at the unseen left end. More precisely, let $[a,b)$ be the zero-run on the periodic extension, with ones at $a-1$ and $b$. The scan establishes
+\[
+ x^{t+1}_{a+3}=0\quad\Longrightarrow\quad x^{t+1}_{a+2}=1 .
+\]
+The table of $G$ gives zeros from $a+4$ up to $b-1$. Positions from $a+6$ see only zeros. At $a+4$ the input is either $0100000$ or $1100000$, and at $a+5$ it is $1000000$. Each has output zero. The twelve-edge scan checks zeros on $[b,b+j)$ and a one at $b+j$. Thus the output run begins at $a+3$ or $a+4$. Both marked lengths are odd, so exactly one of $j-3$ and $j-4$ can be their difference. This gives the exact formula
+\begin{equation}\label{eq:delta}
+ \ell'-\ell=2\left\lfloor\frac{j-3}{2}\right\rfloor .
+\end{equation}
+The argument uses the actual left endpoint, however far outside the twelve-edge path it lies. On the periodic extension the cut can always be chosen far enough to the left.
+
+\paragraph{Checking the increase.}
+For each path the tables certify either $h(p')>h(p)$ or $h(p')=h(p)=h$ and
+\[
+ m(h)(\ell'-\ell)+V(p)-V(p')\ge1 .
+\]
+For a nonnegative multiplier the checker uses the lower bound for the difference. A negative multiplier requires a verified upper bound. Equation~\eqref{eq:delta} provides both bounds for a long input run. These tests imply the assertion for the true lengths in~\eqref{eq:score}. This proves Proposition~\ref{cert:drift}. The only inputs to the argument about an arbitrary run were the implications checked on paths and the symbolic calculation at its two ends.
+
+
+\section{Three inequivalent rules and temporal switching}\label{sec:switch}
+The six-cell bond current makes it possible to modify the rule on alternating neighborhoods while keeping the same limit. Let $U_0=\varnothing$, $U_1=\{42\}$ and $U_2=\{21,42\}$. For rule $r$, replace $J(u)$ in~\eqref{eq:bond} by $J(u)\oplus\ind_{u\in U_r}$. The two affected six-cell words are $010101$ and $101010$. The resulting seven-cell tables, in the convention of~\eqref{eq:rule}, are
+\begin{center}
+\begin{tabular}{cl}\toprule
+$r$ & $R_r$ (hexadecimal)\\\midrule
+0 & \Rbase\\
+1 & \Ralpha\\
+2 & \Rbeta\\
+\bottomrule\end{tabular}
+\end{center}
+Each update preserves parity by the same bond cancellation. All three agree whenever a row has no alternating six-bit word.
+
+\begin{theorem}\label{thm:switch}
+The three rules are pairwise inequivalent under spatial reflection and binary-state interchange, including their composition. Let $s:\mathbb N\to\{0,1,2\}$ be any schedule. Starting from any $x^0$ on any positive odd ring, update the whole ring by $x^{t+1}=F_{R_{s(t)}}x^t$. There is a $T$ such that $x^{T+k}=\parity(x^0)^L$ for every $k\ge0$.
+\end{theorem}
+\begin{proof}
+Reflection acts on a local table by reversing its seven input bits. State interchange complements both the input and the output. For each pair of distinct tables and each of these four transformations, a disagreement occurs on at least one of the inputs with decimal values $21,42,58$. This is a direct finite check on the displayed tables.
+
+It remains to show that an arbitrary schedule eventually acts as the base rule. Consider an alternating six-bit output word beginning at site $i$. Its preimage depends on twelve input bits starting at $i-3$. Number their positions from zero. Exhausting the $2^{12}$ inputs separately for each rule gives the following necessary conditions.
+\begin{center}
+\begin{tabular}{clcc}\toprule
+Rule & Forced six-bit word starts & First start $o_r$ & Extension $e_r$\\\midrule
+0 & $1,2$ & 1 & 1\\
+1 & $0,1,2,3,4$ & 0 & 4\\
+2 & $2,3,4,5,6$ & 2 & 4\\
+\bottomrule\end{tabular}
+\end{center}
+The entries in a row are forced simultaneously. Thus an interval of $k\ge1$ consecutive alternating word starts in the output forces an interval of $k+e_r$ consecutive starts in its input. The left endpoint moves by the common offset $o_r-3$. Iterating backwards from one alternating word at time $t$ would therefore force an initial alternating segment with
+\[
+ 5+\sum_{u=0}^{t-1} e_{s(u)}
+\]
+successive changes of bit. Once this is at least $L$, the segment covers every bond, which is impossible on an odd ring. Since $e_r\ge1$, every scheduled update from time $\max(0,L-5)$ onward agrees with $F$ on its current row. Up to that time parity has been conserved. Theorem~\ref{thm:main} applied to that row and the fixed-point property complete the proof.
+\end{proof}
+The bound $L-5$ for $L\ge5$ is a bound on the disappearance of differences between the updates. Further base-rule steps can be needed for consensus. Constant schedules in Theorem~\ref{thm:switch} give the three individual solutions.
+
+\subsection{Comparison with previously tabulated candidates}\label{sec:compare}
+We compared the tables with two published sources. Figure~12 of Betel et al.~\cite{betel} prints 99 decimal rule numbers in Wolfram order. Table~1 of Nenca et al.~\cite{durham} specifies 18 groups of active transitions. Expanding its wildcards, flipping the center on the union of those groups, and leaving it unchanged elsewhere gives the hexadecimal integer
+\[
+ \texttt{d7dfcc802014ce90d710ccb0d017cd90}.
+\]
+For two tables define their distance as the number of disagreements among their 128 outputs. For comparison we minimize this distance over reflection, state interchange and their composition, including the identity. The results are
+\begin{center}
+\begin{tabular}{lrrr}\toprule
+Source of comparison & $R_0$ & $R_1$ & $R_2$\\\midrule
+Minimum over the 99 entries of Figure~12 in \cite{betel} & 28 & 24 & 26\\
+Table~1 in \cite{durham} & 26 & 26 & 26\\
+\bottomrule\end{tabular}
+\end{center}
+All distances are positive. These are comparisons of published tables, separate from the Lean theorems. Section~4 of Bo{\l}t et al.~\cite{decade} gives the test range for a collection without specifying its full tables. Its overlap with the present rules is undetermined. The priority claim here concerns the proof for arbitrary odd lengths.
+
+\section{Formal verification and reproducibility}\label{sec:lean}
+The proof is archived as version 1.0.1 \cite{archive} under DOI \href{https://doi.org/10.5281/zenodo.24796616}{10.5281/zenodo.24796616}. The same sources are available in the \href{https://github.com/79jke/radius-three-parity/tree/v1.0.1}{tagged GitHub repository}. The file \texttt{Theorem.lean} gives the two convergence declarations in the namespace \texttt{RadiusThreeParity}.
+\begin{center}
+\begin{tabular}{ll}
+Theorem~\ref{thm:main} & \texttt{radiusThreeSolvesParity}\\
+Theorem~\ref{thm:switch} (convergence) & \texttt{scheduledRadiusThreeSolvesParity}
+\end{tabular}
+\end{center}
+The symmetry assertion is \texttt{ParityRule.inequivalent} in that namespace. A formal row indexed by $n$ has $n+1$ sites. The base declaration proves existence of a time at which the target is reached, and \texttt{step\_uniform} gives permanence. The six-cell lower bound enters Corollary~\ref{cor:min} through the published theorem \cite{six}.
+
+Table~\ref{tab:lean} identifies the main finite obligations and the declarations that carry them into the proof. For example, the twelve-edge test returns a Boolean value. Its use on a long ring requires a separate argument that the actual twelve-edge path is covered by the search and that the observed lengths bound the true lengths.
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{.37\linewidth}>{\raggedright\arraybackslash}p{.57\linewidth}@{}}
+\toprule
+Finite obligation & Where its consequence is proved in the release\\
+\midrule
+Seven-bit current identity & \leanref{Automaton}{localRule\_eq\_current} and \leanref{Automaton}{parity\_step}\\
+Window ranks and temporal projections & \leanref{Local}{Local.invariant} using \leanref{WindowReduction}{WindowReduction.lean}\\
+Odd-run counts and signed currents & \leanref{RunData}{RunData.invariant}, \leanref{RunData}{zeroMeansUniform} and \leanref{RunData}{currentLaw} in \leanref{RunData}{RunData.lean}\\
+Height ranges and catalog coverage & \leanref{HeightLayer}{MovingOrbit.liftHeight} and \leanref{HeightPairCertificate}{HeightTrace.closeCatalog}\\
+Singletons and successor paths & \leanref{SingletonCertificate}{noSingleton\_of\_scan} and \leanref{DepartureCertificate}{noDepartures\_of\_scan}, applied in the four \leanref{Height1}{Height1}, \leanref{Height2}{Height2}, \leanref{Height3}{Height3}, \leanref{HeightMany}{HeightMany} case proofs\\
+Alternating preimages under switching & \leanref{Alternating}{ParityRule.alternatingWords\_vanish} and \leanref{Alternating}{ParityRule.agrees\_after}\\
+\bottomrule
+\end{tabular}
+\caption{Finite obligations and their mathematical use in Lean. Links point to the source modules at tag \texttt{v1.0.1}.}\label{tab:lean}
+\end{table}
+
+With Elan and a C toolchain installed, run the following in a clean checkout of tag \texttt{v1.0.1}.
+\begin{verbatim}
+elan toolchain install leanprover/lean4:v4.19.0
+lake build
+lake env lean -DwarningAsError=true RadiusThreeParity/Theorem.lean
+\end{verbatim}
+There are no external Lake package dependencies. The last command prints the transitive axioms of both convergence theorems. Each has precisely
+\[
+ \texttt{propext},\quad \texttt{Classical.choice},\quad
+ \texttt{Quot.sound},\quad \texttt{Lean.ofReduceBool}.
+\]
+The last axiom enters through \texttt{native\_decide}. Lean's native compiler and execution of the Boolean checks are part of the trusted base for this release. The proof of the elementary bond identity exhausts seven Boolean variables by ordinary kernel reduction. The larger window, catalog and path checks use native computation. Their soundness lemmas quantify over arbitrary walks, including walks longer than the finite graphs. The restriction on the candidate graph is justified at every stage, starting with words or scanner states that cover all real traces. A list of favorable edges without these coverage implications would not prove convergence. No bound on $L$ or on the temporal period is supplied to the certificate checks.
+
+\section{Conclusion}
+The construction attains the lower bound of seven consecutive cells for parity classification. Its three tables can disagree during the transient, but on each odd ring all schedules eventually follow the same base rule from their respective current configurations. The proof determines the homogeneous limit. The time taken by the base dynamics to reach it is a separate quantitative question.
+
+\paragraph{Authorship and AI assistance.}
+Nikolay Zaid Kudriavtsev directed this work. OpenAI Codex was used to discover the construction, develop the proof and its finite certificates, and write the Lean formalization. It also assisted with the exposition and the comparisons of published rule tables in this manuscript.
+
+\interlinepenalty=10000
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

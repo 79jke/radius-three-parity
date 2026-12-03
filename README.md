@@ -3,6 +3,8 @@
 [![Verify Lean proof](https://github.com/79jke/radius-three-parity/actions/workflows/verify.yml/badge.svg?branch=main&event=push)](https://github.com/79jke/radius-three-parity/actions/workflows/verify.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24796615.svg)](https://doi.org/10.5281/zenodo.24796615)
 
+**[Read the mathematical manuscript (PDF)](paper/manuscript.pdf)** — a preprint accompanying the Lean formalization.
+
 ## Main result
 
 There is a binary cellular automaton with a seven-cell neighborhood (radius three) that solves parity on every ring of positive odd length. Starting from any initial configuration, all cells update synchronously with periodic boundary conditions. After finitely many steps the ring is all ones if the initial number of ones was odd, and all zeros if it was even. Both homogeneous configurations are fixed points.
