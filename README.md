@@ -1,5 +1,7 @@
 # A Radius-Three Solution to the Cellular Automaton Parity Problem
 
+[![Verify Lean proof](https://github.com/79jke/radius-three-parity/actions/workflows/verify.yml/badge.svg?branch=main&event=push)](https://github.com/79jke/radius-three-parity/actions/workflows/verify.yml)
+
 ## Main result
 
 There is a binary cellular automaton with a seven-cell neighborhood (radius three) that solves parity on every ring of positive odd length. Starting from any initial configuration, all cells update synchronously with periodic boundary conditions. After finitely many steps the ring is all ones if the initial number of ones was odd, and all zeros if it was even. Both homogeneous configurations are fixed points.
