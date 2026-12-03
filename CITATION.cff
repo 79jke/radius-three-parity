@@ -6,7 +6,7 @@ authors:
   - family-names: Kudriavtsev
     given-names: Nikolay Zaid
 repository-code: "https://github.com/79jke/radius-three-parity"
-version: "1.0.0"
+version: "1.0.1"
 date-released: "2026-12-03"
 license: MIT
 abstract: >-
