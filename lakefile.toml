@@ -1,0 +1,43 @@
+name = "radius_three_parity"
+defaultTargets = ["RadiusThreeParity"]
+
+[[lean_lib]]
+name = "RadiusThreeParity"
+globs = ["RadiusThreeParity.+"]
+
+[[lean_lib]]
+name = "RadiusThreeParityNative"
+roots = [
+  "RadiusThreeParity.Automaton",
+  "RadiusThreeParity.Components",
+  "RadiusThreeParity.DepartureCertificate",
+  "RadiusThreeParity.Drift",
+  "RadiusThreeParity.GraphTrace",
+  "RadiusThreeParity.Height",
+  "RadiusThreeParity.Height1Data",
+  "RadiusThreeParity.Height2Data",
+  "RadiusThreeParity.Height3Data",
+  "RadiusThreeParity.HeightCertificate",
+  "RadiusThreeParity.HeightLayer",
+  "RadiusThreeParity.HeightManyData",
+  "RadiusThreeParity.HeightOrbit",
+  "RadiusThreeParity.HeightPairCertificate",
+  "RadiusThreeParity.HeightRestrictions",
+  "RadiusThreeParity.LocalInputs",
+  "RadiusThreeParity.MovingFrame",
+  "RadiusThreeParity.Packet",
+  "RadiusThreeParity.PathCertificate",
+  "RadiusThreeParity.Rank",
+  "RadiusThreeParity.Recurrence",
+  "RadiusThreeParity.RunCertificate",
+  "RadiusThreeParity.RunCount",
+  "RadiusThreeParity.RunGeometry",
+  "RadiusThreeParity.RunInputs",
+  "RadiusThreeParity.RunLayer",
+  "RadiusThreeParity.Runs",
+  "RadiusThreeParity.SingletonCertificate",
+  "RadiusThreeParity.WindowCertificate",
+  "RadiusThreeParity.WindowReduction",
+  "RadiusThreeParity.Words",
+]
+precompileModules = true
