@@ -3,8 +3,8 @@ type: software
 title: "A Radius-Three Solution to the Cellular Automaton Parity Problem"
 message: "Please cite this research artifact when using the rule or its formal proof."
 authors:
-  - family-names: Kudriavtsev
-    given-names: Nikolay Zaid
+  - family-names: Zaid Kudriavtsev
+    given-names: Nikolay
 repository-code: "https://github.com/79jke/radius-three-parity"
 version: "1.0.1"
 date-released: "2026-12-03"

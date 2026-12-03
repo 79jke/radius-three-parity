@@ -1,6 +1,7 @@
 # A Radius-Three Solution to the Cellular Automaton Parity Problem
 
 [![Verify Lean proof](https://github.com/79jke/radius-three-parity/actions/workflows/verify.yml/badge.svg?branch=main&event=push)](https://github.com/79jke/radius-three-parity/actions/workflows/verify.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24796615.svg)](https://doi.org/10.5281/zenodo.24796615)
 
 ## Main result
 
