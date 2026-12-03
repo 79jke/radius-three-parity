@@ -3,7 +3,19 @@ defaultTargets = ["RadiusThreeParity"]
 
 [[lean_lib]]
 name = "RadiusThreeParity"
-globs = ["RadiusThreeParity.+"]
+# These proof modules import the native certificate library. The libraries
+# must have disjoint roots so the native library can build first.
+roots = [
+  "RadiusThreeParity.Alternating",
+  "RadiusThreeParity.Convergence",
+  "RadiusThreeParity.Height1",
+  "RadiusThreeParity.Height2",
+  "RadiusThreeParity.Height3",
+  "RadiusThreeParity.HeightMany",
+  "RadiusThreeParity.Local",
+  "RadiusThreeParity.RunData",
+  "RadiusThreeParity.Theorem",
+]
 
 [[lean_lib]]
 name = "RadiusThreeParityNative"
