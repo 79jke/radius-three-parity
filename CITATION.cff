@@ -5,6 +5,7 @@ message: "Please cite this research artifact when using the rule or its formal p
 authors:
   - family-names: Kudriavtsev
     given-names: Nikolay Zaid
+repository-code: "https://github.com/79jke/radius-three-parity"
 version: "1.0.0"
 date-released: "2026-12-03"
 license: MIT
