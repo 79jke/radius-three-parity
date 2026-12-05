@@ -8,6 +8,7 @@ name = "RadiusThreeParity"
 roots = [
   "RadiusThreeParity.Alternating",
   "RadiusThreeParity.Convergence",
+  "RadiusThreeParity.FourRuleSwitching",
   "RadiusThreeParity.Height1",
   "RadiusThreeParity.Height2",
   "RadiusThreeParity.Height3",
