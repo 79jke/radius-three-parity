@@ -48,15 +48,47 @@ theorem original_update (x : Row n) : original.update x = step x := by
       show i + 3 * (n + 1) = i + 3 * n + 3 by omega, cell_step_fromLeft, localRule_eq_testBit]
   rfl
 
+/-- Balanced kernel-checked universal quantifier over `[start, start + 2 ^ bits)`. -/
+private def checkBits (p : Nat → Bool) : Nat → Nat → Bool
+  | 0, start => p start
+  | bits + 1, start => checkBits p bits start && checkBits p bits (start + 2 ^ bits)
+
+private theorem checkBits_sound {p : Nat → Bool} {bits start : Nat}
+    (ok : checkBits p bits start = true) (i : Nat) (hi : i < 2 ^ bits) : p (start + i) = true := by
+  induction bits generalizing start i with
+  | zero =>
+    have eq : i = 0 := by omega
+    simpa only [checkBits, eq, Nat.add_zero] using ok
+  | succ bits ih =>
+    obtain ⟨lo, up⟩ := Bool.and_eq_true_iff.mp ok
+    if low : i < 2 ^ bits then
+      exact ih lo i low
+    else
+      have bound : i - 2 ^ bits < 2 ^ bits := by rw [Nat.pow_succ] at hi; omega
+      have high := ih up (i - 2 ^ bits) bound
+      rwa [show start + 2 ^ bits + (i - 2 ^ bits) = start + i by omega] at high
+
+private theorem checkBits_zero {p : Nat → Bool} {bits : Nat}
+    (ok : checkBits p bits 0 = true) {w : Nat} (hw : w < 2 ^ bits) : p w = true := by
+  simpa only [Nat.zero_add] using checkBits_sound ok w hw
+
 /-- Each modified table toggles the current through the indicated six-bit bonds. -/
 private def toggle : ParityRule → Nat → Bool
   | .original, _ => false
   | .erase42, w => w == 42
   | .eraseBoth, w => w == 21 || w == 42
 
+private def tableCurrentCheck (r : ParityRule) (w : Nat) : Bool :=
+  r.bit w == (original.bit w ^^ (r.toggle (w / 2) ^^ r.toggle (w % 64)))
+
+private theorem tableCurrentCheck_ok (r : ParityRule) :
+    checkBits (tableCurrentCheck r) 7 0 = true := by
+  cases r <;> rfl
+
 private theorem table_current (r : ParityRule) : ∀ w : Fin 128,
     r.bit w = (original.bit w ^^ (r.toggle (w / 2 : Nat) ^^ r.toggle (w % 64 : Nat))) := by
-  cases r <;> native_decide
+  intro w
+  exact beq_iff_eq.mp (checkBits_zero (tableCurrentCheck_ok r) w.isLt)
 
 private def flux (r : ParityRule) (x : Row n) (i : Nat) := r.toggle (word x (i + 3 * n) 6)
 
@@ -94,10 +126,140 @@ instance (w : Nat) : Decidable (alternating w) :=
 private def outputSix (r : ParityRule) (w : Nat) :=
   readWord (fun k => r.bit (w / 2 ^ (5 - k) % 128)) 0 6
 
+private def isAlt (w : Nat) : Bool := w == 21 || w == 42
+
+private theorem alternating_of_isAlt {w : Nat} (h : isAlt w = true) : alternating w := by
+  simp only [isAlt, Bool.or_eq_true, beq_iff_eq] at h
+  exact h
+
+private def preimageRange (r : ParityRule) (w : Nat) : Nat → Bool
+  | 0 => isAlt (w / 2 ^ (6 - r.offset) % 64)
+  | k + 1 => preimageRange r w k && isAlt (w / 2 ^ (6 - (r.offset + (k + 1))) % 64)
+
+private theorem preimageRange_sound {r : ParityRule} {w k j : Nat}
+    (ok : preimageRange r w k = true) (hj : j ≤ k) :
+    alternating (w / 2 ^ (6 - (r.offset + j)) % 64) := by
+  induction k with
+  | zero =>
+    have h0 : j = 0 := by omega
+    subst h0
+    simpa only [Nat.add_zero] using alternating_of_isAlt ok
+  | succ k ih =>
+    obtain ⟨prev, curr⟩ := Bool.and_eq_true_iff.mp ok
+    if hle : j ≤ k then
+      exact ih prev hle
+    else
+      have heq : j = k + 1 := by omega
+      subst heq
+      exact alternating_of_isAlt curr
+
+/-- Expected alternating output bit at shift `d` given the leading output bit `firstBit`. -/
+private def altTarget (firstBit : Bool) (d : Nat) : Bool :=
+  if d % 2 == 1 then firstBit else !firstBit
+
+/-- Prefix-pruning kernel check over all `rem`-bit extensions of `pref`. -/
+private def checkAltExt (r : ParityRule) (post : Nat → Bool) :
+    Nat → Nat → Bool → Bool
+  | 0, w, _ => post w
+  | rem + 1, pref, firstBit =>
+    let b0 := 2 * pref
+    let b1 := 2 * pref + 1
+    let ok0 := if r.bit (b0 % 128) == altTarget firstBit rem then
+      checkAltExt r post rem b0 firstBit else true
+    let ok1 := if r.bit (b1 % 128) == altTarget firstBit rem then
+      checkAltExt r post rem b1 firstBit else true
+    ok0 && ok1
+
+private theorem checkAltExt_sound {r : ParityRule} {post : Nat → Bool} {firstBit : Bool} :
+    ∀ {rem pref ext : Nat}, ext < 2 ^ rem →
+      checkAltExt r post rem pref firstBit = true →
+      (∀ d < rem, r.bit ((pref * 2 ^ rem + ext) / 2 ^ d % 128) = altTarget firstBit d) →
+      post (pref * 2 ^ rem + ext) = true := by
+  intro rem
+  induction rem with
+  | zero =>
+    intro pref ext hext ok _
+    have h0 : ext = 0 := by omega
+    simpa only [checkAltExt, h0, Nat.pow_zero, Nat.mul_one, Nat.add_zero] using ok
+  | succ rem ih =>
+    intro pref ext hext ok hbits
+    obtain ⟨ok0, ok1⟩ := Bool.and_eq_true_iff.mp ok
+    if hlow : ext < 2 ^ rem then
+      have hw : pref * 2 ^ (rem + 1) + ext = (2 * pref) * 2 ^ rem + ext := by
+        rw [Nat.pow_succ, Nat.mul_comm (2 ^ rem) 2, ← Nat.mul_assoc, Nat.mul_comm pref 2]
+      have hdiv : (pref * 2 ^ (rem + 1) + ext) / 2 ^ rem = 2 * pref := by
+        rw [hw, Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.pow_pos (by decide)),
+          Nat.div_eq_of_lt hlow, Nat.zero_add]
+      have hbit := hbits rem (by omega)
+      rw [hdiv] at hbit
+      have ok0' : checkAltExt r post rem (2 * pref) firstBit = true := by
+        simpa only [hbit, beq_self_eq_true, ↓reduceIte] using ok0
+      rw [hw]
+      exact ih hlow ok0' (fun d hd => by rw [← hw]; exact hbits d (by omega))
+    else
+      have hhi : ext - 2 ^ rem < 2 ^ rem := by rw [Nat.pow_succ] at hext; omega
+      have hsub : 2 ^ rem + (ext - 2 ^ rem) = ext := by omega
+      have hw : pref * 2 ^ (rem + 1) + ext = (2 * pref + 1) * 2 ^ rem + (ext - 2 ^ rem) := by
+        rw [Nat.pow_succ, Nat.mul_comm (2 ^ rem) 2, ← Nat.mul_assoc, Nat.mul_comm pref 2,
+          Nat.add_mul, Nat.one_mul, Nat.add_assoc, hsub]
+      have hdiv : (pref * 2 ^ (rem + 1) + ext) / 2 ^ rem = 2 * pref + 1 := by
+        rw [hw, Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.pow_pos (by decide)),
+          Nat.div_eq_of_lt hhi, Nat.zero_add]
+      have hbit := hbits rem (by omega)
+      rw [hdiv] at hbit
+      have ok1' : checkAltExt r post rem (2 * pref + 1) firstBit = true := by
+        simpa only [hbit, beq_self_eq_true, ↓reduceIte] using ok1
+      rw [hw]
+      exact ih hhi ok1' (fun d hd => by rw [← hw]; exact hbits d (by omega))
+
+private def preimagesCheck (r : ParityRule) (pref : Nat) : Bool :=
+  checkAltExt r (fun w => preimageRange r w r.extension) 5 pref (r.bit pref)
+
+private theorem preimagesCheck_ok (r : ParityRule) :
+    checkBits (preimagesCheck r) 7 0 = true := by
+  cases r <;> rfl
+
+private theorem outputSix_bit (r : ParityRule) (w d : Nat) (hd : d < 6) :
+    outputSix r w / 2 ^ d % 2 = (r.bit (w / 2 ^ d % 128)).toNat := by
+  have slice := readWord_slice (fun k => r.bit (w / 2 ^ (5 - k) % 128)) 0 (5 - d) 1 d
+  rw [show (5 - d) + 1 + d = 6 by omega] at slice
+  simpa only [outputSix, Nat.zero_add, Nat.add_zero, readWord, Nat.mul_zero, Nat.pow_one,
+    show 5 - (5 - d) = d by omega] using slice
+
 private theorem preimages (r : ParityRule) : ∀ w : Fin 4096,
     alternating (outputSix r w) → ∀ j : Fin 5, j.val ≤ r.extension →
     alternating ((w : Nat) / 2 ^ (6 - (r.offset + j)) % 64) := by
-  cases r <;> native_decide
+  intro w halt j hj
+  let pref := w.val / 32
+  let ext := w.val % 32
+  have hpref : pref < 2 ^ 7 := by dsimp [pref]; omega
+  have hext : ext < 2 ^ 5 := by dsimp [ext]; omega
+  have hw : pref * 2 ^ 5 + ext = w.val := by dsimp [pref, ext]; omega
+  have ok := checkBits_zero (preimagesCheck_ok r) hpref
+  have hbits : ∀ d < 5, r.bit ((pref * 2 ^ 5 + ext) / 2 ^ d % 128) = altTarget (r.bit pref) d := by
+    intro d hd
+    have hlead := outputSix_bit r w.val 5 (by omega)
+    have hcur := outputSix_bit r w.val d (by omega)
+    have hpref_eq : w.val / 2 ^ 5 % 128 = pref := by dsimp [pref]; omega
+    rw [hpref_eq] at hlead
+    rw [hw]
+    have hd_cases : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 := by omega
+    rcases halt with h21 | h42
+    · rw [h21] at hlead hcur
+      have hb0 : r.bit pref = false := by cases hb : r.bit pref <;> simp [hb] at hlead <;> rfl
+      rw [hb0]
+      rcases hd_cases with rfl | rfl | rfl | rfl | rfl <;>
+        (try simp only [Nat.pow_zero, Nat.div_one] at hcur ⊢;
+         cases hb : r.bit _ <;> simp [hb, altTarget] at hcur ⊢)
+    · rw [h42] at hlead hcur
+      have hb0 : r.bit pref = true := by cases hb : r.bit pref <;> simp [hb] at hlead <;> rfl
+      rw [hb0]
+      rcases hd_cases with rfl | rfl | rfl | rfl | rfl <;>
+        (try simp only [Nat.pow_zero, Nat.div_one] at hcur ⊢;
+         cases hb : r.bit _ <;> simp [hb, altTarget] at hcur ⊢)
+  have hpost := checkAltExt_sound hext ok hbits
+  rw [hw] at hpost
+  exact preimageRange_sound hpost hj
 
 private theorem ancestors (r : ParityRule) (x : Row n) (i : Nat)
     (mark : alternating (word (r.update x) i 6)) (j : Nat) (hj : j ≤ r.extension) :
